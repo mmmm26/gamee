@@ -128,7 +128,16 @@ nav button{padding:.45em 1.1em;font-size:.95rem}nav button.on{background:var(--y
 <script>
 /* ===== CẤU HÌNH FIREBASE: dán config vào đây để chơi qua mạng. Để null = chế độ offline (cùng trình duyệt) =====
    Ví dụ: const FIREBASE_CONFIG = {apiKey:"...",authDomain:"...",databaseURL:"https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"...",appId:"..."}; */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyB2m0MQPGqbyfoBnCu2oPBW4CyN_jW-hEM",
+  authDomain: "game-6464d.firebaseapp.com",
+  databaseURL: "https://game-6464d-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "game-6464d",
+  storageBucket: "game-6464d.firebasestorage.app",
+  messagingSenderId: "394649377063",
+  appId: "1:394649377063:web:838d80d55cc0dc1a54f102",
+  measurementId: "G-82GQT25DPZ"
+};;
 </script>
 <script>
 /* ===== 2. LỚP ĐỒNG BỘ (Firebase hoặc BroadcastChannel+localStorage) ===== */
