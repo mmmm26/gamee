@@ -128,7 +128,7 @@ nav button{padding:.45em 1.1em;font-size:.95rem}nav button.on{background:var(--y
 <script>
 /* ===== CẤU HÌNH FIREBASE: dán config vào đây để chơi qua mạng. Để null = chế độ offline (cùng trình duyệt) =====
    Ví dụ: const FIREBASE_CONFIG = {apiKey:"...",authDomain:"...",databaseURL:"https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"...",appId:"..."}; */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {apiKey:"...",authDomain:"...",databaseURL:"https://....firebasedatabase.app",projectId:"...",appId:"..."};;
 </script>
 <script>
 /* ===== 2. LỚP ĐỒNG BỘ (Firebase hoặc BroadcastChannel+localStorage) ===== */
