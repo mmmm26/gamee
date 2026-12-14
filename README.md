@@ -1,4 +1,4 @@
-[index (4).html](https://github.com/user-attachments/files/36307216/index.4.html)
+[index (5).html](https://github.com/user-attachments/files/36307496/index.5.html)
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -128,7 +128,7 @@ nav button{padding:.45em 1.1em;font-size:.95rem}nav button.on{background:var(--y
 <script>
 /* ===== CẤU HÌNH FIREBASE: dán config vào đây để chơi qua mạng. Để null = chế độ offline (cùng trình duyệt) =====
    Ví dụ: const FIREBASE_CONFIG = {apiKey:"...",authDomain:"...",databaseURL:"https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"...",appId:"..."}; */
-const FIREBASE_CONFIG = {apiKey:"...",authDomain:"...",databaseURL:"https://....firebasedatabase.app",projectId:"...",appId:"..."};;
+const FIREBASE_CONFIG = null;
 </script>
 <script>
 /* ===== 2. LỚP ĐỒNG BỘ (Firebase hoặc BroadcastChannel+localStorage) ===== */
@@ -201,12 +201,12 @@ const chime=()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.3),i*11
 function ticks(){for(let k=0;k<28;k++)setTimeout(()=>beep(1500,.04),4000*Math.pow(k/28,1.6))}
 /* ===== 5. LANDING ===== */
 function landing(){
- const code=Math.random().toString(36).slice(2,6).toUpperCase();
+ const code=localStorage.getItem('gs_room')||'LOP10';
  $('#app').innerHTML=`<div class="land"><h1>🔔 Inventions for the Classroom</h1><p class="mut">Gameshow lớp 10 – bấm chuông thời gian thực</p>
- <p>Mã phòng</p><input id="rc" value="${code}" maxlength="8" style="text-transform:uppercase">
+ <p>Mã phòng <small class="mut">(Admin và điện thoại phải nhập GIỐNG HỆT nhau)</small></p><input id="rc" value="${code}" maxlength="8" style="text-transform:uppercase">
  <div class="row"><button class="pri" onclick="go('admin')">Tôi là Admin / MC</button><button onclick="go('')">Tôi là Người chơi</button></div>
  <p class="mut">${useFB?'🟢 Đang dùng Firebase (qua mạng).':'🟡 Chế độ offline: chỉ đồng bộ giữa các tab cùng trình duyệt. Xem hướng dẫn để bật Firebase.'}</p></div>`}
-function go(r){const c=$('#rc').value.trim().toUpperCase();if(c)location.search=`?room=${c}${r?'&role='+r:''}`}
+function go(r){const c=$('#rc').value.trim().toUpperCase().replace(/\s+/g,'');if(c){localStorage.setItem('gs_room',c);}if(c)location.search=`?room=${c}${r?'&role='+r:''}`}
 
 /* ===== 6. NGƯỜI CHƠI ===== */
 function player(){
@@ -368,6 +368,6 @@ function end(){const ids=tids().sort((a,b)=>(D.state.scores[b]||0)-(D.state.scor
 
 /* ===== 8. KHỞI ĐỘNG ===== */
 if(!room)landing();else if(role==='admin')admin();else player();
-if(room)useFB?fdb.ref('.info/connected').on('value',x=>net(x.val()?'🟢 Online – đã kết nối Firebase':'🔴 Mất kết nối Firebase')):net('🟡 OFFLINE – chỉ chạy trong trình duyệt này, điện thoại khác sẽ KHÔNG kết nối được');
+if(room)useFB?fdb.ref('.info/connected').on('value',x=>net('Phòng '+room+' · '+(x.val()?'🟢 Online – đã kết nối Firebase':'🔴 Chưa kết nối Firebase'+(FIREBASE_CONFIG.databaseURL?'':' – config THIẾU databaseURL')))):net('Phòng '+room+' · 🟡 OFFLINE – chưa nối Firebase, máy khác sẽ KHÔNG kết nối được');
 </script>
 </body></html>
