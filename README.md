@@ -1,4 +1,4 @@
-[index (3).html](https://github.com/user-attachments/files/36306957/index.3.html)
+[index (4).html](https://github.com/user-attachments/files/36307216/index.4.html)
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -121,6 +121,7 @@ nav button{padding:.45em 1.1em;font-size:.95rem}nav button.on{background:var(--y
 .cell.on{background:#f3efe3}.cell.key.on{background:var(--yel)}
 .shop{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;padding:1rem}.item{background:#ffffff0a;border:1px solid #ffffff1a;border-radius:16px;padding:1rem;text-align:center}.item .em{font-size:2.6rem}.item .nm{font-weight:700;margin:.2rem 0}.item button{width:100%;margin-top:.6rem;padding:.65em}button:disabled{opacity:.35;pointer-events:none}
 #bell{border-width:6px}
+#net{position:fixed;left:10px;bottom:8px;z-index:50;font:600 .75rem system-ui,sans-serif;padding:.3em .8em;border-radius:999px;background:#000b;color:#fff8e7}
 </style></head><body><div id="app"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -140,7 +141,8 @@ function lget(p){let o=store;for(const x of ks(p)){if(o==null)return null;o=o[x]
 function lset(p,v){const k=ks(p);let o=store;k.slice(0,-1).forEach(x=>{if(typeof o[x]!='object'||o[x]==null)o[x]={};o=o[x]});v==null?delete o[k.at(-1)]:o[k.at(-1)]=v}
 const fire=()=>lis.forEach(([p,cb])=>cb(lget(p)));
 bc.onmessage=()=>{store=JSON.parse(localStorage.getItem(LK)||'{}');fire()};
-const DB={set(p,v){if(useFB)return fdb.ref(p).set(v);lset(p,v);localStorage.setItem(LK,JSON.stringify(store));bc.postMessage(1);fire()},
+function net(t){let c=document.getElementById('net');if(!c){c=document.createElement('div');c.id='net';document.body.appendChild(c)}c.textContent=t}
+const DB={set(p,v){if(useFB)return fdb.ref(p).set(v).catch(e=>net('🔴 Firebase từ chối ghi dữ liệu ('+(e.code||e.message)+') – kiểm tra Rules'));lset(p,v);localStorage.setItem(LK,JSON.stringify(store));bc.postMessage(1);fire()},
  on(p,cb){if(useFB)fdb.ref(p).on('value',s=>cb(s.val()));else{lis.push([p,cb]);cb(lget(p))}}};
 
 /* ===== 3. NGÂN HÀNG CÂU HỎI ===== */
@@ -366,5 +368,6 @@ function end(){const ids=tids().sort((a,b)=>(D.state.scores[b]||0)-(D.state.scor
 
 /* ===== 8. KHỞI ĐỘNG ===== */
 if(!room)landing();else if(role==='admin')admin();else player();
+if(room)useFB?fdb.ref('.info/connected').on('value',x=>net(x.val()?'🟢 Online – đã kết nối Firebase':'🔴 Mất kết nối Firebase')):net('🟡 OFFLINE – chỉ chạy trong trình duyệt này, điện thoại khác sẽ KHÔNG kết nối được');
 </script>
 </body></html>
