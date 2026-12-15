@@ -1,4 +1,4 @@
-[index (5).html](https://github.com/user-attachments/files/36307496/index.5.html)
+[Uploading index (8).html…]()
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -137,22 +137,26 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "394649377063",
   appId: "1:394649377063:web:838d80d55cc0dc1a54f102",
   measurementId: "G-82GQT25DPZ"
-};;
+};
 </script>
 <script>
 /* ===== 2. LỚP ĐỒNG BỘ (Firebase hoặc BroadcastChannel+localStorage) ===== */
 let useFB=!!(typeof FIREBASE_CONFIG!=='undefined'&&FIREBASE_CONFIG&&window.firebase),fdb;
 if(useFB){try{firebase.initializeApp(FIREBASE_CONFIG);fdb=firebase.database()}catch(e){console.error('Firebase lỗi, chuyển sang offline:',e);useFB=false}}
 const TS=()=>useFB?firebase.database.ServerValue.TIMESTAMP:Date.now();
-const LK='gs_local',bc=new BroadcastChannel('gs'),lis=[];let store=JSON.parse(localStorage.getItem(LK)||'{}');
+const LK='gs_local',bc=window.BroadcastChannel?new BroadcastChannel('gs'):{postMessage(){}},lis=[];let store=JSON.parse(localStorage.getItem(LK)||'{}');
 const ks=p=>p.split('/').filter(Boolean);
 function lget(p){let o=store;for(const x of ks(p)){if(o==null)return null;o=o[x]}return o===undefined?null:o}
 function lset(p,v){const k=ks(p);let o=store;k.slice(0,-1).forEach(x=>{if(typeof o[x]!='object'||o[x]==null)o[x]={};o=o[x]});v==null?delete o[k.at(-1)]:o[k.at(-1)]=v}
 const fire=()=>lis.forEach(([p,cb])=>cb(lget(p)));
 bc.onmessage=()=>{store=JSON.parse(localStorage.getItem(LK)||'{}');fire()};
-function net(t){let c=document.getElementById('net');if(!c){c=document.createElement('div');c.id='net';document.body.appendChild(c)}c.textContent=t}
+const VER='bản 15/12-d';
+function net(t){let c=document.getElementById('net');if(!c){c=document.createElement('div');c.id='net';document.body.appendChild(c)}c.textContent=t+' · '+VER}
+const DEV=localStorage.getItem('gs_dev')||(v=>{localStorage.setItem('gs_dev',v);return v})(Math.random().toString(36).slice(2)+Date.now().toString(36));
 const DB={set(p,v){if(useFB)return fdb.ref(p).set(v).catch(e=>net('🔴 Firebase từ chối ghi dữ liệu ('+(e.code||e.message)+') – kiểm tra Rules'));lset(p,v);localStorage.setItem(LK,JSON.stringify(store));bc.postMessage(1);fire()},
- on(p,cb){if(useFB)fdb.ref(p).on('value',s=>cb(s.val()));else{lis.push([p,cb]);cb(lget(p))}}};
+ on(p,cb){if(useFB)fdb.ref(p).on('value',s=>cb(s.val()));else{lis.push([p,cb]);cb(lget(p))}},
+ once(p,cb){useFB?fdb.ref(p).once('value',s=>cb(s.val())):cb(lget(p))},
+ claim(p,dev,data,cb){if(useFB)fdb.ref(p).transaction(c=>(c&&c.owner&&c.owner!==dev)?undefined:data,(e,ok)=>cb(!e&&ok));else{const c=lget(p);if(c&&c.owner&&c.owner!==dev)return cb(false);lset(p,data);localStorage.setItem(LK,JSON.stringify(store));bc.postMessage(1);fire();cb(true)}}};
 
 /* ===== 3. NGÂN HÀNG CÂU HỎI ===== */
 const DEF={
@@ -219,26 +223,35 @@ function go(r){const c=$('#rc').value.trim().toUpperCase().replace(/\s+/g,'');if
 
 /* ===== 6. NGƯỜI CHƠI ===== */
 function player(){
- let id=localStorage.getItem('gs_'+room);if(!['t1','t2','t4'].includes(id))id=null;
- const join=()=>{$('#app').innerHTML=`<div class="land"><h1>Phòng ${room}</h1><p>Nhập mã tổ do giáo viên cấp</p><input id="tcode" inputmode="numeric" maxlength="3" placeholder="VD: 111" style="font-size:2rem;text-align:center"><div id="err" style="color:var(--red);min-height:1.5em"></div><button class="pri" style="width:100%;font-size:1.2rem" onclick="doJoin()">Vào chơi</button></div>`};
- window.doJoin=()=>{const t=TEAMS[$('#tcode').value.trim()];if(!t){$('#err').textContent='Mã không đúng. Hỏi giáo viên nhé!';return}id=t.id;localStorage.setItem('gs_'+room,id);DB.set(R('teams/'+id),{name:t.name,j:TS()});start()};
+ let id=null;
+ const join=()=>{$('#app').innerHTML=`<div class="land"><h1>Phòng ${room}</h1><p>Nhập mã tổ để vào chơi <small class="mut">(phải xác nhận lại mỗi lần vào)</small></p><input id="tcode" inputmode="numeric" maxlength="3" placeholder="VD: 111" autocomplete="off" onkeydown="if(event.key==='Enter')doJoin()" style="font-size:2rem;text-align:center"><div id="err" style="color:var(--red);min-height:1.5em"></div><button class="pri" style="width:100%;font-size:1.2rem" onclick="doJoin()">Vào chơi</button></div>`};
+ window.doJoin=()=>{const code=$('#tcode').value.trim(),t=TEAMS[code];if(!t){$('#err').textContent='Mã không đúng. Hỏi giáo viên nhé!';return}DB.claim(R('teams/'+t.id),DEV,{name:t.name,owner:DEV,j:Date.now()},ok=>{if(!ok){$('#err').textContent='Tổ này đã có người vào bằng thiết bị khác. Hỏi giáo viên nếu cần vào lại.';return}id=t.id;window._wm=false;start()})};
  const shopView=()=>{const o=D.orders?.[id]||{},bal=(D.state.scores?.[id]||0)-(o.spent||0);
   $('#app').innerHTML=`<div class="center"><div class="hd" style="font-size:1.4rem">${esc(tn(id))}</div><div class="mut">Điểm có thể dùng để đổi quà</div><div class="score">${bal}</div></div>
   <div class="shop">${SHOP.map((it,k)=>`<div class="item"><div class="em">${it.e}</div><div class="nm">${it.n}</div><div class="mut">${it.p} điểm</div><button class="pri" ${bal<it.p?'disabled':''} onclick="buy(${k})">Mua</button></div>`).join('')}</div>
   <div class="center mut">${Object.entries(o.items||{}).map(([k,c])=>{const it=SHOP.find(x=>x.id===k);return it?it.e+' ×'+c:''}).join(' &nbsp; ')||'Chưa mua gì'}</div>`};
  window.buy=k=>{const it=SHOP[k],o=D.orders?.[id]||{},bal=(D.state.scores?.[id]||0)-(o.spent||0);if(bal<it.p)return;if(!confirm(`Mua ${it.n} với ${it.p} điểm?`))return;const items={...(o.items||{})};items[it.id]=(items[it.id]||0)+1;DB.set(R('orders/'+id),{spent:(o.spent||0)+it.p,items});navigator.vibrate?.(60)};
- const r3View=()=>{const r=D.state.r3,mine=r.tid===id;let h;
+ const r3View=()=>{const r=D.state.r3||{};if(r.phase!=='pick'&&r.phase!=='show')return waitView('Chặng 3 sắp bắt đầu…');const mine=r.tid===id;let h;
   if(r.phase==='pick')h=mine?`<div class="big center">Chọn độ khó câu hỏi của tổ bạn</div>${['easy','mid','hard'].map(k=>`<button class="pri" style="display:block;width:100%;margin:.7rem 0;padding:1rem;font-size:1.3rem" onclick="pick3('${k}')">${LVN[k]} · +${PTS[k]} điểm</button>`).join('')}`:`<div class="big center">⏳ ${esc(tn(r.tid))} đang chọn độ khó…</div>`;
   else h=`<div class="big center">${mine?'🎯 Câu '+LVN[r.lv]+' của tổ bạn!<br>Nhìn lên màn hình và trả lời nhé.':esc(tn(r.tid))+' đang trả lời câu '+LVN[r.lv]}</div>`;
   $('#app').innerHTML=`<div class="center"><div class="hd" style="font-size:1.4rem">${esc(tn(id))}</div><div class="score">${D.state.scores?.[id]||0} điểm</div></div><div style="padding:1rem;max-width:480px;margin:auto">${h}</div>`};
  window.pick3=lv=>{const r=D.state.r3;if(!r||r.phase!=='pick'||r.tid!==id)return;navigator.vibrate?.(60);DB.set(R('pick3'),{tid:id,lv,seq:r.seq})};
- const draw=()=>{if(D.state.shop)return shopView();if(['pick','show'].includes(D.state.r3?.phase))return r3View();const w=winner(),mine=w&&w.id===id;if(mine&&!window._wm)confetti(90);window._wm=!!mine;const blk=(D.state.wrong||[]).includes(id),sc=D.state.scores?.[id]||0;
+ const hdr=()=>`<div class="center"><div class="hd" style="font-size:1.4rem">${esc(tn(id))}</div><div class="score">${D.state.scores?.[id]||0} điểm</div></div>`;
+ const waitView=m=>{$('#app').innerHTML=hdr()+`<div class="big center" style="padding:1.5rem">${m}</div>`};
+ const r2View=()=>{const r=D.state.r2||{},mine=r.tid===id,dn=String(r.done||'');let h;
+  if(r.phase==='pick')h=`<div class="big center">${mine?'🎯 Đến lượt tổ bạn! Chọn một câu:':'⏳ Chưa đến lượt – '+esc(tn(r.tid))+' đang chọn'}</div><div class="shop" style="grid-template-columns:repeat(4,1fr);padding:1rem 0">${[0,1,2,3,4,5,6,7].map(i=>`<button class="pri" style="padding:1rem 0;font-size:1.4rem" ${mine&&dn[i]!=='1'?'':'disabled'} onclick="pick2('q',${i})">${i+1}</button>`).join('')}</div>${mine?`<button class="ok" style="display:block;width:100%;padding:1rem;font-size:1.2rem" onclick="pick2('k')">🔑 Trả lời từ khóa</button>`:''}`;
+  else if(r.phase==='show')h=`<div class="big center">${mine?'Câu '+((r.sel||0)+1)+' của tổ bạn!<br>Nhìn lên màn hình và trả lời nhé.':esc(tn(r.tid))+' đang trả lời câu '+((r.sel||0)+1)}</div>`;
+  else if(r.phase==='kw')h=`<div class="big center">🔑 ${mine?'Tổ bạn đang đoán từ khóa!':esc(tn(r.tid))+' đang đoán từ khóa'}</div>`;
+  else h=`<div class="big center">${r.phase==='end'?'🏁 Chặng 2 đã kết thúc':'Chặng 2 sắp bắt đầu…'}</div>`;
+  $('#app').innerHTML=hdr()+`<div style="padding:1rem;max-width:480px;margin:auto">${h}</div>`};
+ window.pick2=(act,i)=>{const r=D.state.r2;if(!r||r.phase!=='pick'||r.tid!==id)return;navigator.vibrate?.(60);DB.set(R('pick2'),{tid:id,act,i:i??0,seq:r.seq})};
+ const draw=()=>{if(!id)return;if(D.state.shop)return shopView();if(D.state.stage==='r2')return r2View();if(D.state.stage==='r3')return r3View();if(D.state.stage==='end')return waitView('Đang tổng kết…');const w=winner(),mine=w&&w.id===id;if(mine&&!window._wm)confetti(90);window._wm=!!mine;const blk=(D.state.wrong||[]).includes(id),sc=D.state.scores?.[id]||0;
   $('#app').innerHTML=`<div class="center"><div class="hd" style="font-size:1.6rem">${esc(tn(id))}</div><div class="score">${sc} điểm</div></div>
   <div class="bellwrap"><button id="bell" class="${w?(mine?'win':'lock'):blk?'lock':''}" ${w||blk?'disabled':''}>${blk?'Bạn đã trả lời sai câu này':!w?'BẤM!':mine?'🎉 Bạn nhanh nhất!':'Đội '+esc(tn(w.id))+' đã giành quyền bấm chuông trước!'}</button>
   <div class="mut center">${blk?'Nhường tổ khác – chờ câu tiếp theo…':!w?'Sẵn sàng – bấm thật nhanh!':mine?'Giơ tay trả lời!':'Chờ Admin mở khóa lượt mới…'}</div></div>`;
   const b=$('#bell');b.onclick=()=>{if(winner()||(D.state.wrong||[]).includes(id))return;navigator.vibrate?.(80);DB.set(R('presses/'+id),{turn:D.state.turn||0,q:D.state.q||0,t:TS()})}};
- const start=()=>{DB.on(R('teams'),v=>{D.teams=v||{};draw()});DB.on(R('state'),v=>{D.state=v||{turn:0,scores:{}};draw()});DB.on(R('presses'),v=>{D.presses=v||{};draw()});DB.on(R('orders'),v=>{D.orders=v||{};draw()})};
- id?start():join();
+ const start=()=>{DB.on(R('ver'),v=>{let o=document.getElementById('oldver');if(!v||v===VER){o&&o.remove();return}if(!o){o=document.createElement('div');o.id='oldver';o.style.cssText='position:fixed;top:0;left:0;right:0;z-index:60;background:#e5566f;color:#fff;padding:.7rem;text-align:center;font-weight:700';o.innerHTML='⚠ Điện thoại đang chạy bản CŨ. <button class="pri" onclick="location.replace(location.pathname+\'?room='+room+'&v=\'+Date.now())">Tải bản mới</button>';document.body.appendChild(o)}});DB.on(R('teams'),v=>{D.teams=v||{};if(id&&(!D.teams[id]||D.teams[id].owner!==DEV)){id=null;join();return}draw()});DB.on(R('state'),v=>{D.state=v||{turn:0,scores:{}};draw()});DB.on(R('presses'),v=>{D.presses=v||{};draw()});DB.on(R('orders'),v=>{D.orders=v||{};draw()})};
+ join();
 }
 
 /* ===== 7. ADMIN ===== */
@@ -253,18 +266,35 @@ function pts(n){if(!U.cur)return alert('Hãy bấm chọn một tổ ở hàng "
 function newTurn(){D.state.turn=(D.state.turn||0)+1;D.state.q=(D.state.q||0)+1;D.state.wrong=[];U.cur=null;save()}
 function reopen(){const w=winner();if(w){D.state.wrong=[...(D.state.wrong||[]),w.id];U.cur=null;save()}}
 const blocked=id=>(D.state.wrong||[]).includes(id);
-function press(i){const id=tids()[i];if(id&&!winner()&&!blocked(id))DB.set(R('presses/'+id),{turn:D.state.turn||0,q:D.state.q||0,t:TS()})}
+function resetAll(){const b=$('#rbtn'),T0='🔄 Đặt tất cả điểm về 0';
+ if(!U.rc){U.rc=1;b.textContent='⚠ Bấm lần nữa để XÁC NHẬN';setTimeout(()=>{U.rc=0;b.textContent=T0},4000);return}
+ U.rc=0;b.textContent='✅ Đã đặt lại';setTimeout(()=>b.textContent=T0,2000);
+ D.state={turn:(D.state.turn||0)+1,q:(D.state.q||0)+1,scores:{},wrong:[],seq2:D.state.seq2||0,seq3:D.state.seq3||0,stage:U.tab,r2:{phase:'off'},r3:{phase:'off'}};
+ save();DB.set(R('orders'),null);DB.set(R('presses'),null);DB.set(R('pick2'),null);DB.set(R('pick3'),null);
+ Object.assign(U,{done:Array(8).fill(0),sel:null,ord:null,ord3:null,tp:0,tp3:0,skip:{},msg:'',cur:null,i1:0,bad:[],aw:0,rev:0,u3:{}});WG=mainWheel();wres='';main()}
+function kick(id){DB.set(R('teams/'+id),null)}
+function press(i){const id=tids()[i];if(U.tab==='r1'&&id&&!winner()&&!blocked(id))DB.set(R('presses/'+id),{turn:D.state.turn||0,q:D.state.q||0,t:TS()})}
 
-function admin(){
+async function sha(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of t)h=((h<<5)+h+c.charCodeAt(0))|0;return'x'+(h>>>0).toString(16)}}
+function admin(){DB.once(R('adminpw'),cur=>{
+ if(cur&&sessionStorage.getItem('gs_ok_'+room)===cur)return adminStart();
+ const first=!cur;
+ $('#app').innerHTML=`<div class="land"><h1>🔐 Admin – Phòng ${room}</h1><p>${first?'Phòng này chưa có mật khẩu. Tạo mật khẩu Admin (ít nhất 4 ký tự):':'Nhập mật khẩu Admin:'}</p><input id="apw" type="password" autocomplete="off" onkeydown="if(event.key==='Enter')apwGo()"><div id="aerr" style="color:var(--red);min-height:1.5em"></div><button class="pri" style="width:100%;font-size:1.2rem" onclick="apwGo()">${first?'Tạo mật khẩu & vào':'Vào'}</button></div>`;
+ window.apwGo=async()=>{const v=$('#apw').value;if(first&&v.length<4){$('#aerr').textContent='Mật khẩu cần ít nhất 4 ký tự.';return}const h=await sha(room+':'+v);
+  if(first){DB.set(R('adminpw'),h)}else if(h!==cur){$('#aerr').textContent='Sai mật khẩu.';return}
+  sessionStorage.setItem('gs_ok_'+room,h);adminStart()}})}
+function adminStart(){
+ DB.set(R('ver'),VER);
  const link=location.origin+location.pathname+'?room='+room;
  $('#app').innerHTML=`<div id="top"><div id="banner"></div></div><div id="wrap"><main><div id="nav"></div>
- <div id="pick" class="row"></div><div id="tm"><span id="timer">0</span>${[15,20,45,60].map(s=>`<button onclick="T(${s})">${s}s</button>`).join('')}<button onclick="clearInterval(tv);tl=0;tick()">Dừng</button></div><div id="view"></div></main>
- <aside><div class="row"><button class="no" onclick="reopen()">❌ Sai → cho tổ khác bấm</button><button class="pri" onclick="newTurn()">🔓 Câu mới – mở cho tất cả (Space)</button></div><div id="side"></div></aside></div>`;
+ <div id="tm"><span id="timer">0</span>${[15,20,45,60].map(s=>`<button onclick="T(${s})">${s}s</button>`).join('')}<button onclick="clearInterval(tv);tl=0;tick()">Dừng</button></div><div id="view"></div></main>
+ <aside><div class="row"><button class="no" onclick="reopen()">❌ Sai → cho tổ khác bấm</button><button class="pri" onclick="newTurn()">🔓 Câu mới – mở cho tất cả (Space)</button></div><div id="side"></div><div class="row"><button id="rbtn" class="no" style="width:100%" onclick="resetAll()">🔄 Đặt tất cả điểm về 0</button></div></aside></div>`;
  DB.on(R('teams'),v=>{D.teams=v||{};side()});
- DB.on(R('state'),v=>{D.state=v||{};D.state.turn=D.state.turn||0;D.state.q=D.state.q||0;D.state.scores=D.state.scores||{};side();if(U.tab==='end')main()});
+ DB.on(R('state'),v=>{D.state=v||{};D.state.turn=D.state.turn||0;D.state.q=D.state.q||0;D.state.scores=D.state.scores||{};side();if(!U.loaded){U.loaded=1;main()}else if(U.tab==='end')main()});
  DB.on(R('presses'),v=>{D.presses=v||{};side()});
  DB.on(R('orders'),v=>{D.orders=v||{};if(U.tab==='end')main()});
  DB.on(R('pick3'),v=>{const r=D.state.r3;if(!v||!r||r.phase!=='pick'||v.seq!==r.seq||v.tid!==r.tid||!Q.r3[v.lv])return;const L=Q.r3[v.lv];U.u3=U.u3||{};const i=(U.u3[v.lv]||0)%L.length;U.u3[v.lv]=(U.u3[v.lv]||0)+1;U.rev=0;D.state.r3={phase:'show',tid:r.tid,lv:v.lv,i,seq:r.seq};save();if(U.tab==='r3')main()});
+ DB.on(R('pick2'),v=>{const r=D.state.r2;if(!v||!r||r.phase!=='pick'||v.seq!==r.seq||v.tid!==r.tid)return;applyPick2(v.act,v.i)});
  addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.code==='Space'){e.preventDefault();newTurn()}else if(/^[1-9]$/.test(e.key))press(+e.key-1)});
  main();
 }
@@ -272,34 +302,40 @@ function side(){
  const w=winner(),key=w?w.id+'|'+D.state.q+'|'+(D.state.wrong||[]).length:'',b=$('#banner');if(!b)return;
  if(key!==U.lastW){U.lastW=key;if(w){beep(988,.5);setTimeout(()=>beep(1318,.6),250);U.cur=w.id}}
  const o=order(),used=tids().filter(i=>blocked(i)).map(tn);
- b.className=w?'hit':'';
- b.innerHTML=w?`<span class="ring">🔔</span> ${esc(tn(w.id))} bấm chuông đầu tiên!${o.length>1?`<div style="font-size:1rem;font-weight:400">${o.map((x,i)=>`${i+1}. ${esc(tn(x.id))} (+${((x.t-o[0].t)/1000).toFixed(2)}s)`).join(' &nbsp; ')}</div>`:''}`:'Đang chờ bấm chuông… <small>(phím 1-3 = bấm thay tổ)</small>'+(used.length?`<div style="font-size:1rem;font-weight:400">Đã trả lời sai (bị khóa câu này): ${used.join(', ')}</div>`:'');
+ const inBell=U.tab!=='r2'&&U.tab!=='r3',st=U.tab==='r2'?U.ord?.[U.tp%3]:D.state.r3?.tid,nb='Chặng '+(U.tab==='r2'?2:3)+(st?' · Lượt của <span style="color:var(--yel)">'+esc(tn(st))+'</span>':'');
+ b.className=w&&inBell?'hit':'';
+ b.innerHTML=inBell?(w?`<span class="ring">🔔</span> ${esc(tn(w.id))} bấm chuông đầu tiên!${o.length>1?`<div style="font-size:1rem;font-weight:400">${o.map((x,i)=>`${i+1}. ${esc(tn(x.id))} (+${((x.t-o[0].t)/1000).toFixed(2)}s)`).join(' &nbsp; ')}</div>`:''}`:'Đang chờ bấm chuông… <small>(phím 1-3 = bấm thay tổ)</small>'+(used.length?`<div style="font-size:1rem;font-weight:400">Đã trả lời sai (bị khóa câu này): ${used.join(', ')}</div>`:'')):nb;
  const ids=tids().sort((a,b)=>(D.state.scores[b]||0)-(D.state.scores[a]||0));
- $('#side').innerHTML=`<div class="card"><div class="hd" style="font-size:1.4rem">🏆 Bảng xếp hạng</div>${ids.map((id,i)=>`<div class="rank ${U.cur===id?'sel':''}" data-id="${id}" style="flex-wrap:wrap" onclick="U.cur='${id}';side()"><span>${D.teams[id]?'🟢':'⚪'}</span><span class="nm">${i==0&&(D.state.scores[id]||0)>0?'👑':i+1+'.'} ${esc(tn(id))}</span><span class="pt">${D.state.scores[id]||0}</span><div class="row" style="width:100%;margin:.2rem 0 0;gap:.3rem">${[100,200,400,700,800].map(n=>`<button style="padding:.3em .55em" onclick="event.stopPropagation();ptsTo('${id}',${n},U.sign)">${U.sign>0?'+':'−'}${n}</button>`).join('')}</div></div>`).join('')}
- <p class="mut">Tổ đang chọn: <b style="color:var(--yel)">${U.cur?esc(tn(U.cur)):'—'}</b></p>
- <div class="row"><button class="${U.sign>0?'ok':'no'}" onclick="U.sign*=-1;side()">${U.sign>0?'CỘNG (+)':'TRỪ (−)'}</button></div>
- <div class="row">${[100,200,400,700,800].map(n=>`<button onclick="pts(${n})">${U.sign>0?'+':'−'}${n}</button>`).join('')}</div>
- <div class="row"><input id="cp" type="number" style="width:90px" placeholder="điểm"><button onclick="pts(+$('#cp').value||0)">Áp dụng</button></div></div>`;
+ $('#side').innerHTML=`<div class="card"><div class="hd" style="font-size:1.4rem">🏆 Bảng xếp hạng</div>${ids.map((id,i)=>`<div class="rank ${U.cur===id?'sel':''}" data-id="${id}" onclick="U.cur='${id}';side()"><span>${D.teams[id]?'🟢':'⚪'}</span><span class="nm">${i==0&&(D.state.scores[id]||0)>0?'👑':i+1+'.'} ${esc(tn(id))}</span><span class="pt">${D.state.scores[id]||0}</span>${D.teams[id]?`<button title="Giải phóng tổ cho thiết bị khác" style="padding:.1em .5em" onclick="event.stopPropagation();kick('${id}')">⏏</button>`:''}</div>`).join('')}
+ <details ${U.dt?'open':''} ontoggle="U.dt=this.open" style="margin-top:.6rem"><summary class="mut">Chỉnh điểm thủ công</summary>
+ <p class="mut">Bấm tên tổ để chọn. Đang chọn: <b style="color:var(--yel)">${U.cur?esc(tn(U.cur)):'—'}</b></p>
+ <div class="row"><button class="${U.sign>0?'ok':'no'}" onclick="U.sign*=-1;side()">${U.sign>0?'CỘNG (+)':'TRỪ (−)'}</button>${[100,200].map(n=>`<button onclick="pts(${n})">${U.sign>0?'+':'−'}${n}</button>`).join('')}</div>
+ <div class="row"><input id="cp" type="number" style="width:90px" placeholder="điểm"><button onclick="pts(+$('#cp').value||0)">Áp dụng</button></div></details></div>`;
  Object.entries(U.pop||{}).forEach(([id,n])=>{const r=document.querySelector(`.rank[data-id="${id}"]`);if(!r||!n)return;r.querySelector('.pt').classList.add('pop');const f=document.createElement('span');f.className='fl'+(n<0?' neg':'');f.textContent=(n>0?'+':'−')+Math.abs(n);r.appendChild(f);setTimeout(()=>f.remove(),1400)});U.pop={};
- const pk=$('#pick');if(pk)pk.innerHTML='<b>Tổ đang chấm:</b>'+tids().map(id=>`<button class="${U.cur===id?'pri':''}" onclick="U.cur='${id}';side()">${tn(id)}</button>`).join('')+(U.cur?'':' <span style="color:var(--red)">⚠ chưa chọn tổ</span>');
- document.querySelectorAll('.cn').forEach(e=>e.textContent=U.cur?tn(U.cur):'(chọn tổ)');
-}
+ }
 function main(){
- {const ph=D.state.r3?.phase;if(U.tab!=='r3'&&ph&&ph!=='off'){D.state.r3={phase:'off'};save()}}
+ if(U.loaded){let ch=0;const a=D.state.r3?.phase,b=D.state.r2?.phase;
+  if(U.tab!=='r3'&&a&&a!=='off'){D.state.r3={phase:'off'};ch=1}
+  if(U.tab!=='r2'&&b&&b!=='off'){D.state.r2={phase:'off'};ch=1}
+  if(D.state.stage!==U.tab){D.state.stage=U.tab;ch=1}
+  if(ch)save()}
  $('#nav').innerHTML=`<nav>${TABS.map(([k,n])=>`<button class="${U.tab===k?'on':''}" onclick="U.tab='${k}';main()">${n}</button>`).join('')}</nav>`;
  $('#view').innerHTML=({r1,r2,r3,end})[U.tab]();
+ if(U.loaded&&U.tab==='r2'&&(!D.state.r2||D.state.r2.phase==='off'))startPick2();
  side();
 }
 const set=(k,v)=>{U[k]=v;main()};
 
 
-function r1(){const q=Q.r1[U.i1];return `<h2 class="hd">Chặng 1 – Bấm chuông + Vòng quay</h2><div class="nums">${Q.r1.map((_,i)=>`<button class="n ${i==U.i1?'on':''}" onclick="goQ(${i})">${i+1}</button>`).join('')}</div>
+function r1(){const q=Q.r1[U.i1];return `<h2 class="hd">Chặng 1 – Bấm chuông + Vòng quay</h2><div class="mut">Câu ${U.i1+1}/${Q.r1.length}</div>
  <div class="card"><div class="big">${esc(q.q)}</div><div class="opts">${q.o.map((o,i)=>`<div class="opt ${U.rev&&i==q.a?'ok':''} ${(U.bad||[]).includes(i)?'bad':''}" onclick="pick(${i})"><b>${'ABCD'[i]}</b>${esc(o)}</div>`).join('')}</div></div>
  <div id="r1msg" class="big" style="color:var(--yel);min-height:1.4em"></div>
  <div class="row"><button onclick="revealAns()">👁 Hiện đáp án</button><button onclick="nextQ()">➡️ Câu tiếp</button></div>
- <small class="mut">Chỉ cần bấm vào đáp án tổ trả lời. Đúng → tự quay và cộng điểm cho tổ bấm nhanh nhất hợp lệ. Sai → tổ đó bị khóa, tổ khác được trả lời.</small><div id="wheelbox">${wheelHTML()}</div><div id="punbox"></div>`}
+ <small class="mut">Chỉ cần bấm vào đáp án tổ trả lời. Đúng → tự quay và cộng điểm cho tổ bấm nhanh nhất hợp lệ. Sai → tổ đó bị khóa, tổ khác được trả lời. Cả 3 tổ sai hoặc quay xong thì tự sang câu tiếp.</small><div id="wheelbox">${wheelHTML()}</div><div id="punbox"></div>`}
 function goQ(i){U.i1=i;U.rev=0;U.bad=[];U.aw=0;wres='';WG=mainWheel();newTurn();main()}
-function nextQ(){goQ((U.i1+1)%Q.r1.length)}
+function autoNext(ms){const k=U.i1+'|'+D.state.q;setTimeout(()=>{if(U.tab==='r1'&&U.i1+'|'+D.state.q===k)nextQ()},ms)}
+function nextQ(){if(U.i1+1<Q.r1.length)return goQ(U.i1+1);if(U.go2)return;U.go2=1;const m=$('#r1msg');if(m)m.textContent='🏁 Hết câu hỏi Chặng 1 – chuyển sang Chặng 2…';setTimeout(()=>{U.go2=0;if(U.tab==='r1')toR2()},2500)}
+function toR2(){U.tab='r2';U.ord=null;U.done=Array(8).fill(0);U.skip={};U.msg='';U.sel=null;D.state.r2={phase:'off'};main()}
 function revealAns(){U.rev=1;document.querySelectorAll('.opt')[Q.r1[U.i1].a]?.classList.add('ok')}
 function pick(i){const q=Q.r1[U.i1],w=winner(),m=$('#r1msg');if(U.aw)return;
  if(!w){m.textContent='⏳ Chưa có tổ nào bấm chuông hợp lệ.';return}
@@ -307,7 +343,7 @@ function pick(i){const q=Q.r1[U.i1],w=winner(),m=$('#r1msg');if(U.aw)return;
  if(i===q.a){U.aw=1;U.rev=1;el.classList.add('ok');m.textContent=`✅ ${tn(w.id)} trả lời đúng! Đang quay…`;chime();spin(w.id)}
  else{if((U.bad||[]).includes(i))return;U.bad=[...(U.bad||[]),i];el.classList.add('bad');buzz();
   D.state.wrong=[...(D.state.wrong||[]),w.id];save();
-  if(D.state.wrong.length>=3){U.aw=1;revealAns();m.textContent='❌ Cả 3 tổ đều sai.'}
+  if(D.state.wrong.length>=3){U.aw=1;revealAns();m.textContent='❌ Cả 3 tổ đều sai – chuyển sang câu tiếp…';autoNext(3500)}
   else m.textContent=`❌ ${tn(w.id)} sai – bị khóa câu này. Chờ tổ khác bấm chuông.`}}
 
 const W1=[100,200,300,150,250,'🔁 +100 & quay lại','😈 Hình phạt','😈 Hình phạt'],W1C=['#ffd166','#06d6a0','#8ecae6','#fff8e7','#f4a261','#b8f2e6','#ef476f','#ef476f'];
@@ -320,7 +356,7 @@ function spin(tid){const n=WG.segs.length,a=360/n,i=Math.floor(Math.random()*n),
  setTimeout(()=>spinDone(tid,i),4100)}
 function spinDone(tid,i){const pun=WG.segs===PUN,v=WG.segs[i];let t;
  if(pun){t=`😈 ${tn(tid)} nhận hình phạt: ${v}`;startPun(i,tid)}
- else if(typeof v==='number'){if(v){ptsTo(tid,v);confetti(v>=250?170:100)}t=v?`+${v} điểm cho ${tn(tid)}!`:'Không được điểm 😅'}
+ else if(typeof v==='number'){if(v){ptsTo(tid,v);confetti(v>=250?170:100)}t=v?`+${v} điểm cho ${tn(tid)}!`:'Không được điểm 😅';autoNext(4000)}
  else if(i===5){ptsTo(tid,100);confetti(70);t=`+100 điểm cho ${tn(tid)} – quay lại!`;setTimeout(()=>spin(tid),1800)}
  else{t=`😈 ${tn(tid)} dính HÌNH PHẠT! Quay hình phạt lần 2…`;setTimeout(()=>{WG={segs:PUN,cols:PUNC,rot:0};const b=$('#wheelbox');if(b)b.innerHTML=wheelHTML();setTimeout(()=>spin(tid),700)},1800)}
  wres=t;const e=$('#wres');if(e)e.textContent=t;beep(pun||i>5?300:1046,.5)}
@@ -331,25 +367,30 @@ function startPun(i,tid){U.pa=0;let h=`<div class="card"><div class="hd" style="
  h+=`<div class="row"><b>Thưởng nếu làm được:</b>${[200,100,50,0].map(n=>`<button class="${n?'ok':'no'}" onclick="punPay('${tid}',${n})">${n?'+'+n:'Không được'}</button>`).join('')}</div><div id="punmsg" class="big" style="color:var(--mint)"></div></div>`;
  $('#punbox').innerHTML=h;if(i===2)stroopNext()}
 function crToggle(){U.hid=!U.hid;$('#crbox').textContent=U.hid?'••••••':U.cr}
-function punPay(tid,n){if(U.pa)return;U.pa=1;if(n){ptsTo(tid,n);confetti(80)}$('#punmsg').textContent=n?`+${n} điểm cho ${tn(tid)}`:'Không được thưởng lần này'}
+function punPay(tid,n){if(U.pa)return;U.pa=1;if(n){ptsTo(tid,n);confetti(80)}$('#punmsg').textContent=n?`+${n} điểm cho ${tn(tid)}`:'Không được thưởng lần này';autoNext(3500)}
 
-const ord2=()=>tids().sort((a,b)=>(D.state.scores[a]||0)-(D.state.scores[b]||0)||a.localeCompare(b));
+const ord2=desc=>tids().sort((a,b)=>desc?(D.state.scores[b]||0)-(D.state.scores[a]||0)||a.localeCompare(b):(D.state.scores[a]||0)-(D.state.scores[b]||0)||a.localeCompare(b));
 function r2(){const h=r2raw();U.fresh=null;return h}
-function r2raw(){if(!U.ord){U.ord=ord2();U.tp=0;U.skip={};U.m2='q'}
- const n=U.ord.length,tid=U.ord[U.tp%n],q=Q.r2[U.sel],k0=c=>Math.max(0,c.a.toUpperCase().indexOf(c.l)),mk=Math.max(...Q.r2.map(k0));
+function r2raw(){if(!U.ord){U.ord=ord2(1);U.tp=0;U.skip={};U.m2='q'}
+ const n=U.ord.length,tid=U.ord[U.tp%n],ph=D.state.r2?.phase,q=Q.r2[U.sel],k0=c=>Math.max(0,c.a.toUpperCase().indexOf(c.l)),mk=Math.max(...Q.r2.map(k0));
  return `<h2 class="hd">Chặng 2 – Từ khóa bí mật</h2>
- <div class="card"><div class="row"><span class="mut">Thứ tự lượt (điểm thấp → cao):</span>${U.ord.map((id,i)=>`<span style="font-weight:700;${i==U.tp%n?'color:var(--yel)':'opacity:.5'}">${i==U.tp%n?'👉 ':''}${tn(id)} (${D.state.scores[id]||0}đ)</span>`).join(' → ')}<button onclick="U.ord=null;main()">🔄 Xếp lại theo điểm</button></div>
+ <div class="card"><div class="row"><span class="mut">Thứ tự lượt (điểm cao → thấp):</span>${U.ord.map((id,i)=>`<span style="font-weight:700;${i==U.tp%n?'color:var(--yel)':'opacity:.5'}">${i==U.tp%n?'👉 ':''}${tn(id)} (${D.state.scores[id]||0}đ)</span>`).join(' → ')}<button onclick="U.ord=null;main()">🔄 Xếp lại theo điểm</button></div>
  <div class="big">Lượt của: <span style="color:var(--yel)">${tn(tid)}</span></div>
- <div class="row"><button style="font-size:1.1rem" class="${U.m2=='q'?'pri':''}" onclick="U.m2='q';main()">📋 Chọn câu</button><button style="font-size:1.1rem" class="${U.m2=='k'?'pri':''}" onclick="U.m2='k';U.sel=null;main()">🔑 Trả lời từ khóa</button></div>
+ <div class="row"><span class="mut">${ph==='pick'?'📱 Đang chờ '+tn(tid)+' chọn câu trên điện thoại…':ph==='kw'?'🔑 '+tn(tid)+' đang đoán từ khóa':''}</span>${ph==='pick'?`<button onclick="applyPick2('k')">🔑 Từ khóa (chọn thay)</button>`:''}</div>
  <div class="big" style="color:var(--red)">${U.msg||''}</div></div>
  <div class="board">${Q.r2.map((c,i)=>{const open=U.done[i];return `<div class="brow ${U.sel===i?'sel':''} ${open?'fin':''}" onclick="selRow(${i})"><span class="bn">${i+1}</span>${'<span class="cell sp"></span>'.repeat(mk-k0(c))}${[...c.a].map((ch,k)=>`<span class="cell ${k==k0(c)?'key':''} ${open?'on':''} ${open&&(U.fresh===i||U.fresh==='all')?'flip':''}" style="--d:${k*90}ms">${open?esc(ch.toUpperCase()):''}</span>`).join('')}</div>`}).join('')}</div>
  ${U.m2=='q'?(q?`<div class="card"><small class="mut">Câu ${U.sel+1} ${U.bk?'(câu dự phòng)':''}</small><div class="big">${esc(U.bk?q.b:q.q)}</div>${U.rev?`<div class="big" style="color:var(--mint)">→ ${esc(U.bk?q.ba:q.a)}</div>`:''}
- <div class="row"><button class="ok" onclick="r2ok('${tid}')">✅ Đúng +100 cho ${tn(tid)} (mở hàng)</button><button class="no" onclick="U.msg='❌ '+tn('${tid}')+' trả lời sai – nhường lượt.';nextTurn()">❌ Sai → nhường lượt</button>${U.bk?'':`<button onclick="set('bk',1)">🔁 Câu dự phòng</button>`}<button onclick="set('rev',!U.rev)">👁 Đáp án</button></div></div>`:'<p class="mut">👆 Bấm vào hàng mà tổ chọn để mở câu hỏi.</p>'):
+ <div class="row"><button class="ok" onclick="r2ok('${tid}')">✅ Đúng +100 cho ${tn(tid)} (mở hàng)</button><button class="no" onclick="U.msg='❌ '+tn('${tid}')+' trả lời sai – nhường lượt.';nextTurn()">❌ Sai → nhường lượt</button>${U.bk?'':`<button onclick="set('bk',1)">🔁 Câu dự phòng</button>`}<button onclick="set('rev',!U.rev)">👁 Đáp án</button></div></div>`:'<p class="mut">⏳ Chờ tổ chọn câu trên điện thoại…</p>'):
  `<div class="card"><div class="big">🔑 ${tn(tid)} trả lời từ khóa (hàng chữ vàng ghép thành cột từ khóa)</div><div class="row"><button class="ok" onclick="kwOk('${tid}')">✅ Đoán đúng +800</button><button class="no" onclick="kwBad('${tid}')">❌ Đoán sai: 0đ, mất lượt kế tiếp</button><button onclick="set('kwv',!U.kwv)">👁 Xem từ khóa (Admin)</button></div>${U.kwv?`<div class="big" style="color:var(--yel)">${Q.r2.map(c=>c.l).join('')}</div>`:''}</div>`}`}
-function selRow(i){if(U.m2!=='q'||U.done[i])return;U.msg='';U.sel=i;U.bk=0;U.rev=0;main()}
-function nextTurn(){const n=U.ord.length;for(let k=0;k<n+1;k++){U.tp++;const id=U.ord[U.tp%n];if(U.skip[id]){U.skip[id]=0;if(!U.msg2)U.msg2=tn(id)+' bị mất lượt này.';continue}break}U.sel=null;U.bk=0;U.rev=0;U.m2='q';if(U.msg2){U.msg=(U.msg||'')+' '+U.msg2;U.msg2=''}main()}
+function applyPick2(act,i){const r=D.state.r2;if(!r||r.phase!=='pick')return;
+ if(act==='q'){if(U.done[i])return;U.m2='q';U.sel=i;U.bk=0;U.rev=0;U.msg='';D.state.r2={...r,phase:'show',sel:i}}
+ else{U.m2='k';U.sel=null;U.msg='';D.state.r2={...r,phase:'kw'}}
+ save();if(U.tab==='r2')main()}
+function startPick2(){if(!U.ord)return;const tid=U.ord[U.tp%U.ord.length],seq=(D.state.seq2||0)+1;D.state.seq2=seq;D.state.r2={phase:'pick',tid,seq,done:U.done.join('')};save();DB.set(R('pick2'),null);if(U.tab==='r2')main()}
+function selRow(i){if(D.state.r2?.phase!=='pick'||U.done[i])return;applyPick2('q',i)}
+function nextTurn(){const n=U.ord.length;for(let k=0;k<n+1;k++){U.tp++;const id=U.ord[U.tp%n];if(U.skip[id]){U.skip[id]=0;if(!U.msg2)U.msg2=tn(id)+' bị mất lượt này.';continue}break}U.sel=null;U.bk=0;U.rev=0;U.m2='q';if(U.msg2){U.msg=(U.msg||'')+' '+U.msg2;U.msg2=''}startPick2()}
 function r2ok(tid){ptsTo(tid,100);U.fresh=U.sel;U.done[U.sel]=1;chime();U.msg='';beep(1046,.4);nextTurn()}
-function kwOk(tid){ptsTo(tid,800);U.fresh='all';confetti(240);chime();U.done=U.done.map(()=>1);U.msg='🎉 '+tn(tid)+' đoán đúng từ khóa! +800';U.m2='q';beep(1318,.8);main()}
+function kwOk(tid){ptsTo(tid,800);U.fresh='all';confetti(240);chime();U.done=U.done.map(()=>1);U.msg='🎉 '+tn(tid)+' đoán đúng từ khóa! +800';U.m2='q';beep(1318,.8);D.state.r2={phase:'end',tid:D.state.r2?.tid,seq:D.state.r2?.seq||0,done:'11111111'};save();main()}
 function kwBad(tid){U.skip[tid]=1;U.msg='❌ '+tn(tid)+' đoán sai từ khóa – mất lượt kế tiếp.';beep(200,.8);nextTurn()}
 
 function r3(){if(!U.ord3){U.ord3=ord2();U.tp3=0}
